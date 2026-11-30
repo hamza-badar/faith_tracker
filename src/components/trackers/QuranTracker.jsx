@@ -10,28 +10,103 @@ import { BookOpen, Minus, Plus } from 'lucide-react';
 
 const MAX_QUARTERS = 120;
 
-/** Human-readable labels for Juz fraction (1/4, 1/2, 3/4) */
-const JUZ_FRACTION = {
-  0: '',
-  1: 'quarter',
-  2: 'half',
-  3: 'three-quarters',
-};
-
 function quartersToJuz(q) {
   return { juz: Math.floor(q / 4), fraction: q % 4 };
 }
 
-function formatQuarters(q) {
-  if (q <= 0) return "Let's begin";
-  if (q >= MAX_QUARTERS) return 'Completed';
-  const juz = Math.floor(q / 4);
+function pickVariant(variants, seed) {
+  return variants[Math.abs(seed) % variants.length];
+}
+
+/**
+ * Clear progress copy: what you've finished + where to continue.
+ * Language varies by milestone so the same state always reads the same way,
+ * but different stages feel natural rather than formulaic.
+ */
+function formatProgress(q) {
+  if (q <= 0) {
+    return {
+      title: "Let's begin",
+      subtitle: 'Start from the beginning of Juz 1',
+    };
+  }
+
+  if (q >= MAX_QUARTERS) {
+    return {
+      title: 'Khatam complete',
+      subtitle: "You've finished the full Quran — mashaAllah",
+    };
+  }
+
+  const completedJuz = Math.floor(q / 4);
   const frac = q % 4;
-  const fractionLabel = JUZ_FRACTION[frac];
-  if (!fractionLabel) return `${juz} Juz`;
-  // When in a fraction, we're partway through the next Juz (show 1-based)
-  const displayJuz = juz + 1;
-  return `${displayJuz} Juz + ${fractionLabel}`;
+  const currentJuz = completedJuz + 1;
+
+  if (frac === 0) {
+    return pickVariant(
+      [
+        {
+          title: `Finished Juz ${completedJuz}`,
+          subtitle: `Continue from the start of Juz ${completedJuz + 1}`,
+        },
+        {
+          title: `Juz ${completedJuz} complete`,
+          subtitle: `Begin Juz ${completedJuz + 1} next`,
+        },
+        {
+          title: `You've read Juz ${completedJuz}`,
+          subtitle: `Pick up from Juz ${completedJuz + 1}`,
+        },
+      ],
+      completedJuz,
+    );
+  }
+
+  if (frac === 1) {
+    return pickVariant(
+      [
+        {
+          title: `Quarter into Juz ${currentJuz}`,
+          subtitle: `Continue from the second quarter of Juz ${currentJuz}`,
+        },
+        {
+          title: `First quarter of Juz ${currentJuz} done`,
+          subtitle: `Resume after the first quarter`,
+        },
+      ],
+      currentJuz,
+    );
+  }
+
+  if (frac === 2) {
+    return pickVariant(
+      [
+        {
+          title: `Halfway through Juz ${currentJuz}`,
+          subtitle: `Continue from the second half of Juz ${currentJuz}`,
+        },
+        {
+          title: `First half of Juz ${currentJuz} read`,
+          subtitle: `Pick up from mid-Juz ${currentJuz}`,
+        },
+      ],
+      currentJuz,
+    );
+  }
+
+  return pickVariant(
+    [
+      {
+        title: `Three-quarters into Juz ${currentJuz}`,
+        subtitle: `Finish the last quarter of Juz ${currentJuz}`,
+      },
+      {
+        title: `Almost through Juz ${currentJuz}`,
+        subtitle: `Continue from the final quarter`,
+      },
+    ],
+    currentJuz,
+  );
 }
 
 function formatLastUpdated(value) {
@@ -62,6 +137,7 @@ export default function QuranTracker() {
   const storedFraction = data?.fraction ?? 0;
   const storedQuarters = storedJuz * 4 + storedFraction;
   const currentQuarters = Math.max(0, Math.min(storedQuarters, MAX_QUARTERS));
+  const progress = formatProgress(currentQuarters);
   const lastUpdated = formatLastUpdated(data?.updatedAt);
 
   const quartersRef = useRef(currentQuarters);
@@ -106,13 +182,15 @@ export default function QuranTracker() {
           <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center">
             <BookOpen className="w-6 h-6" />
           </div>
-          <div>
-            <h3 className="text-2xl font-display font-semibold text-foreground">
-              {formatQuarters(currentQuarters)}
+          <div className="min-w-0 pr-2">
+            <h3 className="text-xl sm:text-2xl font-display font-semibold text-foreground leading-tight">
+              {progress.title}
             </h3>
-            <p className="text-sm text-muted-foreground font-medium">Quran Recitation</p>
+            <p className="text-sm text-muted-foreground font-medium mt-0.5">
+              {progress.subtitle}
+            </p>
             {lastUpdated && (
-              <p className="mt-0.5 text-[11px] font-medium leading-none text-accent-foreground/70">
+              <p className="mt-1 text-[11px] font-medium leading-none text-accent-foreground/70">
                 Last updated {lastUpdated}
               </p>
             )}
